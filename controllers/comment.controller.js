@@ -1,6 +1,8 @@
 import comment from "../models/comments.model.js"
 import ticket from "../models/ticket.model.js"
 import multer from "multer"
+import user from "../models/user.model.js"
+import { sendEmail } from "../utils/emailService.js"
 
 
 export const addComment = async (req,resp) => {
@@ -22,19 +24,42 @@ export const addComment = async (req,resp) => {
                 message : "Customer Can Not Create Internal Comments !"
             })
         }
+
+        if(tkt.createdBy.toString()!==req.user.id){
+            return resp.status(403).json({
+                message : "Access Denied !"
+            })
+        }
     
         const data = await comment.create({
             ticket : tkt._id,
             author : req.user.id,
             body,
             isInternal,
-            attechments:req.file.path
+            attechments:req.file ? req.file.path : null
         })
     
+
+        const customer = await user.findById(tkt.createdBy)
+
+        await sendEmail(
+        customer.email,
+        "Comment Added!",
+        `Comment added to your ticket :
+        ${body}`
+        );
+
+
         resp.status(200).json({
             message : "Comment Added !",
             data : data
         })
+
+        // send email 
+
+        
+
+
     } catch (error) {
         resp.status(500).json({
             error : error.message

@@ -3,6 +3,7 @@ import ticket from "../models/ticket.model.js";
 import user from "../models/user.model.js";
 import multer from "multer";
 import path from "path";
+import { sendEmail } from "../utils/emailService.js";
 
 
 export async function createTicket(req,resp){
@@ -73,17 +74,29 @@ export async function createTicket(req,resp){
         description,
         priority,
         createdBy: req.user.id,      // Logined User !
-        attechments : [req.file.path],
+        attechments : req.file ? [req.file.path] : null,
         responseDeadline : responseDeadline,
         resolutionDeadline : resolutionDeadline,
         AssignedTo : leastLoadedAgent ? leastLoadedAgent._id : null
-
     })
 
     resp.status(200).json({
         message : "Ticket Created !",
         data: data 
     })
+
+    // email 
+    const us = await user.findById(req.user.id)
+    await sendEmail(us.email,"Ticket Created !","Your Ticket Have Been Receieved !")
+
+    let assignedAgent = null
+
+    if(leastLoadedAgent){
+        assignedAgent = await user.findById(leastLoadedAgent._id)
+    }
+
+    await sendEmail(assignedAgent.email,"New Ticket Received !"," A New Ticket Has Been Assigned To You")
+
 }
 
 export async function getTicket(req,resp){
@@ -190,10 +203,26 @@ export async function changeStatus(req,resp){
 
         await tkt.save()
 
+        // send email
+
+        const customer = await user.findById(tkt.createdBy)
+        await sendEmail(
+        customer.email,
+        "Status Changed!",
+        `Your Ticket's Status Have Been Changed From ${currStatus} to ${paramStatus}!`
+        );
+
         resp.status(200).json({
             message : "Status Upldated",
             data : tkt
         })
+
+
+    //     let msgCustomer = null
+
+
+        // await sendEmail(tkt.createdBy,"Status Changed !",`Your Ticket's Status Have Been Changed From ${currStatus} to ${paramStatus} !`)
+
 
         // console.log(currStatus)
         // console.log(paramStatus)
@@ -237,6 +266,9 @@ export async function assignAgent(req,resp){
             message : "Agent Assigned Successfully !",
             data : tkt
         })
+
+        // const us = await user.findById(req.user.id)
+        // await sendEmail(us.email,"Agent Have Been Assigned For Issue !")
 
     }catch(error){
         resp.status(500).json({

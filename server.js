@@ -1,5 +1,4 @@
-import { connect } from "node:http2";
-import { connection } from "./config/connection.js";
+import { connection } from "../helpDesk/config/connection.js";
 import express from 'express'
 import dotenv from 'dotenv/config'
 import morgan from "morgan";
